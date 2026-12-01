@@ -32,6 +32,4 @@ Am folosit Claude (Anthropic) ca asistent. Mai jos sunt interacțiunile, în ord
 
 **Rezultat:** listă de verificare înainte de predare (`.gitignore` completat, `build/` scos din urmărire, `.\build.cmd test` trece, ramura `lab03` publicată) și explicația că terminalul PowerShell din VS Code era deja deschis (``Ctrl+` ``).
 
-## Ce am modificat / ales eu
-(Completează cu ce ai schimbat personal. Scrie doar ce ai făcut cu adevărat.)
--
+
