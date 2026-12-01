@@ -25,6 +25,4 @@ După corectură, codul a compilat fără avertismente (`-Wall -Wextra -Wpedanti
 
 **Rezultat:** proiectul a fost împachetat într-o arhivă `lab05.zip`, cu instrucțiuni de copiere peste proiect și de ștergere a fișierului vechi `src\Types.cpp`, care nu mai există în lab05.
 
-## Ce am modificat / ales eu
-(Completează cu ce ai făcut personal. Scrie doar ce ai făcut cu adevărat. De exemplu: că ai instalat SQLite, rezultatul rulării `.\build.cmd test`, ce ai schimbat în joc, ce ai decis la apărare.)
--
+
