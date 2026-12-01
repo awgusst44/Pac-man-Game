@@ -30,6 +30,5 @@ După corecturi, codul a compilat fără avertismente și toate testele au trecu
 
 **Rezolvare:** am creat folderele `tests/` și `levels/` și am mutat fișierele (`move src\smoke_test.cpp tests\`, `move level1.txt levels\`), am șters `gitignore` și am adăugat `highscores.txt` și `*.tmp` în `.gitignore`, ca să nu fie urmărite. După aceea `.\build.cmd test` și `.\build.cmd run` au funcționat.
 
-## Ce am modificat / ales eu
-(Completează cu ce ai schimbat personal. Scrie doar ce ai făcut cu adevărat.)
+
 -
