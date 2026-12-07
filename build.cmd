@@ -1,26 +1,41 @@
 @echo off
-rem Construire manuala a proiectului Pacman pe Windows (necesita g++ si SQLite3).
+rem ======================================================================================
+rem  Pacman - construire manuala pe Windows (necesita g++ si SQLite3 in terminalul curent).
 rem
-rem   build.cmd         - construieste bibliotecile statice si jocul (build\pacman.exe)
-rem   build.cmd run     - construieste si porneste jocul
-rem   build.cmd test    - construieste si ruleaza testele
-rem   build.cmd clean   - sterge folderul build
+rem    build.cmd                   construieste bibliotecile statice si jocul (build\pacman.exe)
+rem    build.cmd run               construieste si porneste jocul
+rem    build.cmd test              construieste si ruleaza toate unitatile de test
+rem    build.cmd test <unitate>    doar o unitate, ex.:  build.cmd test position
+rem    build.cmd test <unitate> <argumente>   ex.:  build.cmd test position Position.Ordering
+rem                                (argumente: --quiet, --list sau un filtru dupa numele testului)
+rem    build.cmd docs              genereaza documentatia Doxygen (build\docs\html\index.html)
+rem    build.cmd clean             sterge folderul build
 rem
-rem Biblioteca externa SQLite3 (o singura data, in terminalul "MSYS2 UCRT64"):
-rem   pacman -S mingw-w64-ucrt-x86_64-sqlite3
+rem  Unitati de test: enums position pacman ghost board score gameconfig highscores
+rem                   storage engine game
+rem
+rem  Variabila de mediu DEBUG=1 (set DEBUG=1) compileaza fara optimizari si cu simboluri -g.
+rem
+rem  Biblioteca externa SQLite3 (o singura data, in terminalul "MSYS2 UCRT64"):
+rem    pacman -S mingw-w64-ucrt-x86_64-sqlite3
+rem  Documentatie (optional):  pacman -S mingw-w64-ucrt-x86_64-doxygen
+rem ======================================================================================
 setlocal
 
 set CXX=g++
 set AR=ar
 set CXXFLAGS=-std=c++17 -Wall -Wextra -Wpedantic -O2 -Iinclude
+if "%DEBUG%"=="1" set CXXFLAGS=-std=c++17 -Wall -Wextra -Wpedantic -g -O0 -Iinclude
 set OBJ=build\obj
 set LIB=build\lib
+set TESTBIN=build\tests
 
 rem Bibliotecile se leaga intr-un grup (ordinea nu conteaza); SQLite3 la sfarsit.
 set LINKLIBS=-L%LIB% -Wl,--start-group -lpacman_enums -lpacman_position -lpacman_pacman -lpacman_ghost -lpacman_board -lpacman_score -lpacman_config -lpacman_highscores -lpacman_sqlite -Wl,--end-group -lsqlite3
 set APPOBJS=%OBJ%\GameEngine.o %OBJ%\Renderer.o %OBJ%\Listener.o %OBJ%\Game.o %OBJ%\Demo.o
 
 if /I "%1"=="clean" goto clean
+if /I "%1"=="docs" goto docs
 if not exist %OBJ% mkdir %OBJ%
 if not exist %LIB% mkdir %LIB%
 
@@ -89,13 +104,66 @@ echo Build reusit: build\pacman.exe
 if /I "%1"=="run" build\pacman.exe
 goto end
 
+rem ---------- 4. Unitatile de test ----------
 :test
-echo [CXX] tests\smoke_test.cpp
-%CXX% %CXXFLAGS% -c tests\smoke_test.cpp -o %OBJ%\smoke_test.o
+if not exist %OBJ%\tests mkdir %OBJ%\tests
+if not exist %TESTBIN% mkdir %TESTBIN%
+echo [CXX] tests\test_main.cpp
+%CXX% %CXXFLAGS% -Itests -c tests\test_main.cpp -o %OBJ%\tests\test_main.o
 if errorlevel 1 goto error
-%CXX% %APPOBJS% %OBJ%\smoke_test.o %LINKLIBS% -o build\smoke_test.exe
+
+set FAILED=0
+set TESTARGS=%3
+if not "%2"=="" goto onetest
+
+rem unitatile claselor de date: doar bibliotecile
+set EXTRA=
+for %%u in (enums position pacman ghost board score gameconfig highscores) do call :rununit %%u
+rem unitatile aplicatiei: bibliotecile si obiectele aplicatiei
+set EXTRA=%APPOBJS%
+for %%u in (storage engine game) do call :rununit %%u
+goto testresult
+
+:onetest
+set EXTRA=
+if /I "%2"=="storage" set EXTRA=%APPOBJS%
+if /I "%2"=="engine" set EXTRA=%APPOBJS%
+if /I "%2"=="game" set EXTRA=%APPOBJS%
+call :rununit %2
+goto testresult
+
+:testresult
+echo.
+if "%FAILED%"=="1" goto testfail
+echo Toate unitatile de test au trecut.
+goto end
+
+:testfail
+echo UNELE UNITATI DE TEST AU ESUAT
+exit /b 1
+
+rem Subrutina: compileaza, leaga si ruleaza o unitate de test (%1 = numele unitatii).
+:rununit
+echo.
+echo ===== test_%1
+%CXX% %CXXFLAGS% -Itests -c tests\test_%1.cpp -o %OBJ%\tests\test_%1.o
+if errorlevel 1 (set FAILED=1& exit /b 1)
+%CXX% %OBJ%\tests\test_%1.o %OBJ%\tests\test_main.o %EXTRA% %LINKLIBS% -o %TESTBIN%\test_%1.exe
+if errorlevel 1 (set FAILED=1& exit /b 1)
+%TESTBIN%\test_%1.exe %TESTARGS%
+if errorlevel 1 set FAILED=1
+exit /b 0
+
+rem ---------- Documentatia ----------
+:docs
+where doxygen >nul 2>nul
+if errorlevel 1 (
+    echo Doxygen nu este instalat. In terminalul "MSYS2 UCRT64" rulati:  pacman -S mingw-w64-ucrt-x86_64-doxygen
+    exit /b 1
+)
+doxygen Doxyfile
 if errorlevel 1 goto error
-build\smoke_test.exe
+echo Documentatia a fost generata: build\docs\html\index.html
 goto end
 
 :clean
@@ -106,7 +174,7 @@ goto end
 :error
 echo.
 echo Compilarea a esuat.
-echo Daca eroarea mentioneaza "sqlite3.h" sau "-lsqlite3", instaleaza biblioteca SQLite3
+echo Daca eroarea mentioneaza "sqlite3.h" sau "-lsqlite3", instalati biblioteca SQLite3
 echo in terminalul "MSYS2 UCRT64":  pacman -S mingw-w64-ucrt-x86_64-sqlite3
 exit /b 1
 
