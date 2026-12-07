@@ -1,214 +1,95 @@
 # Pacman (C++)
 
-## 1. Denumirea proiectului
-**Pacman** — implementare în C++17 a jocului clasic, realizată ca proiect de laborator la disciplina *Metaprogramare (C++)*. Jocul rulează în consolă.
+**Autor:** Iulia Moisei  |  **Disciplina:** Metaprogramare (C++)  |  **An:** 2026  |  **Versiune:** 1.0
 
-## 2. Descrierea proiectului / reguli de joc
-Jucătorul controlează personajul **Pacman** într-un labirint, mănâncă toate punctele (dots) și evită fantomele.
+## 1. Descrierea proiectului
+**Pacman** este o implementare în C++17 a jocului clasic, care rulează în consolă. Jucătorul conduce personajul Pacman printr-un labirint, mănâncă toate punctele și evită fantomele. Proiectul a fost construit pe parcursul laboratoarelor și ilustrează: clase de date cu constructori și operatori, o clasă abstractă pentru desenare, containere și algoritmi STL, fluxuri de intrare/ieșire, smart pointers, biblioteci statice, o bibliotecă externă (SQLite3), teste unitare și documentație Doxygen.
 
-**Reguli:**
-1. Pacman se deplasează continuu în direcția curentă; jucătorul poate schimba direcția cu tastele. Virajul cerut se aplică imediat ce celula din noua direcție este liberă.
-2. Pacman nu poate trece prin pereți (`Wall`) și nu poate intra în casa fantomelor. Pe rândurile cu marginile deschise, ieșirea pe o parte aduce personajul pe partea opusă (tunel).
-3. Fiecare punct (`Dot`) mâncat aduce **10 puncte**; fiecare bilă de putere (`PowerPellet`) aduce **50 de puncte**.
-4. La mâncarea unei bile de putere, fantomele devin vulnerabile (`Frightened`) pentru un număr limitat de tick-uri. Mâncarea unei fantome vulnerabile aduce **200 de puncte**, iar fantoma se întoarce pe drumul cel mai scurt în casa fantomelor (`Eaten`).
-5. Dacă Pacman atinge o fantomă nevulnerabilă, pierde o viață, iar Pacman și fantomele revin la pozițiile de start. Jucătorul începe cu **3 vieți**.
-6. **Victorie:** toate punctele și bilele de putere au fost mâncate.
-7. **Înfrângere:** viețile au ajuns la 0.
-8. După victorie sau înfrângere, o tastă de mișcare pornește un joc nou (recordul se păstrează).
+**Arhitectura:**
+```
+Listener --(Command)--> GameEngine --(starea, doar citire)--> Renderer
+                            |
+                          Game  (deține componentele și înregistrează scorurile prin ScoreStorage)
+```
+- **`GameEngine`** — logica jocului (mișcare, fantome, coliziuni, scor); nu știe nimic despre ecran sau tastatură.
+- **`Renderer`** (clasă abstractă) / `ConsoleRenderer` — desenează starea motorului în consolă, cu culori ANSI.
+- **`Listener`** (interfață) / `ConsoleListener` — citește tastatura și o traduce în comenzi abstracte.
+- **`Game`** — leagă componentele; la sfârșitul jocului salvează scorul într-un `ScoreStorage` (bază de date SQLite sau fișier text).
+- **Clasele de date** (`Position`, `Pacman`, `Ghost`, `Board`, `Score`, `GameConfig`, `HighScores`) — fiecare în propria bibliotecă statică (secțiunea 8).
+
+Nivelul este un fișier text, `levels/level1.txt` (`#` perete, `.` punct, `o` bilă de putere, `P` Pacman, `G` fantomă, spațiu = gol; rândurile care încep cu `;` sunt comentarii). Dacă fișierul lipsește, se folosește un nivel încorporat. Un nivel în care nu toate punctele pot fi mâncate este respins la încărcare.
+
+## 2. Regulile jocului
+1. Pacman se mișcă continuu în direcția curentă; jucătorul poate cere o schimbare de direcție, care se aplică imediat ce celula din noua direcție este liberă.
+2. Pacman nu poate trece prin pereți și nu poate intra în casa fantomelor. Pe rândurile cu marginile deschise, ieșirea pe o parte aduce personajul pe partea opusă (tunel).
+3. Un punct mâncat aduce **10 puncte**, o bilă de putere **50**.
+4. După o bilă de putere, fantomele devin **speriate** pentru un timp limitat. Fantomele speriate pot fi mâncate (**200 de puncte**) și se întorc în casă pe drumul cel mai scurt.
+5. Dacă Pacman atinge o fantomă care nu este speriată, pierde o viață, iar personajele revin la start. Jucătorul începe cu **3 vieți**.
+6. **Victorie:** toate punctele și bilele au fost mâncate. **Înfrângere:** viețile au ajuns la 0.
+7. După victorie sau înfrângere, o tastă de mișcare pornește un joc nou (recordul se păstrează).
+8. Scorul se înregistrează la victorie, la înfrângere și la ieșirea cu `Q`, într-o tabelă cu cele mai bune 5 scoruri.
+
+**Fantome:** alternează între `Scatter` (se duc spre colțul lor) și `Chase` (urmăresc). *Blinky* țintește direct Pacman, *Pinky* 4 celule în fața lui, *Inky* folosește poziția lui Blinky și a lui Pacman, *Clyde* urmărește de la distanță și se retrage când este aproape. Fantomele nu se întorc pe loc și nu reintră în casă decât după ce au fost mâncate.
 
 **Comenzi:** `W` `A` `S` `D` sau săgețile — mișcare, `P` — pauză, `Q` — ieșire.
 
-**Fantome (comportament):** fantomele alternează între `Scatter` (se duc spre colțul lor) și `Chase` (urmăresc): *Blinky* țintește direct Pacman, *Pinky* țintește 4 celule în fața lui, *Inky* folosește poziția lui Blinky și a lui Pacman, *Clyde* urmărește de la distanță și se retrage când este aproape. Fantomele nu se întorc pe loc (cu excepția fundurilor de sac) și nu mai intră în casa lor decât după ce sunt mâncate.
+## 3. Dependențe
 
-## 3. Structuri de date și descrierea lor
-Toate tipurile se află în namespace-ul `pacman`. Declarațiile sunt în `include/`, implementările în `src/`. Fiecare clasă de date are propria bibliotecă statică (secțiunea 6).
-
-| Structură / clasă | Fișiere | Descriere |
+| Ce | Versiune / detalii | La ce se folosește |
 |---|---|---|
-| enum-uri (`Direction`, `CellType`, `GameState`, `GhostType`, `GhostMode`, `Command`) | `Enums` | Direcții, celule, starea jocului, fantome, comenzi abstracte; `opposite`, `toString`, `toChar`. |
-| `Position` | `Position` | Coordonate `(x, y)`; `moved`, `distanceSquared`; ordonată, deci poate fi cheie în `std::set` / `std::map`. |
-| `Pacman` | `Pacman` | Poziție, start, direcție curentă și cerută, vieți. |
-| `Ghost` | `Ghost` | Tip, mod, poziție, start, direcție, timer de vulnerabilitate. |
-| `Board` | `Board` | Grila labirintului (`std::vector<CellType>`); `wrap` (tunel), `isWalkable`, `positionsOf`, `reachableFrom`. |
-| `Score` | `Score` | Scorul curent și recordul. |
-| `GameConfig` | `GameConfig` | Parametrii jocului: vieți, durate, puncte, viteza fantomelor. |
-| `ScoreEntry`, `HighScores` | `HighScores` | Tabela celor mai bune scoruri: sortare, căutare, citire/scriere prin fluxuri. |
-| `ScoreStorage` *(abstractă)*, `TextScoreStorage` | `ScoreStorage` | Interfața de păstrare a scorurilor și varianta cu fișier text. |
-| `SqliteScoreStorage` | `SqliteScoreStorage` | Varianta cu bază de date **SQLite** (bibliotecă externă). |
-| `GameEngine` | `GameEngine` | **Motorul de joc:** încarcă nivelul, procesează comenzi, mută Pacman și fantomele, verifică coliziunile. Nu știe nimic despre desenare sau tastatură. |
-| `Renderer` *(abstractă)*, `ConsoleRenderer` | `Renderer` | Desenatorul: clasa de bază abstractă și implementarea pentru consolă. |
-| `Listener` / `ConsoleListener` | `Listener` | Ascultătorul: interfață abstractă și citirea tastaturii, cu tabele `std::map`. |
-| `Game` | `Game` | Aplicația: deține `Renderer`, `Listener` și `ScoreStorage` prin `std::unique_ptr`, partajează configurația prin `std::shared_ptr`. |
-| `runDemo` | `Demo` | Demonstrația `--demo`. |
+| **Sistem de operare** | Windows 10/11 (testat); Linux funcționează și el | rularea jocului |
+| **Mediu de dezvoltare** | Visual Studio Code, cu extensia *C/C++* (Microsoft) | editare, terminal |
+| **Compilator** | `g++` cu suport C++17 (MinGW-w64 din **MSYS2 UCRT64**, g++ 16.2.0 testat; orice g++ ≥ 9 este suficient) | compilarea codului |
+| **Instrumente de construire** | `ar` (din binutils, vine cu compilatorul); opțional `make` | bibliotecile statice, construire |
+| **Bibliotecă terță: SQLite3** | `mingw-w64-ucrt-x86_64-sqlite3` (Linux: `libsqlite3-dev`) | păstrarea scorurilor |
+| **Doxygen** *(opțional)* | `mingw-w64-ucrt-x86_64-doxygen` (Linux: `doxygen`) | generarea documentației |
+| **Git** | orice versiune recentă | controlul versiunilor |
 
-`include/Types.hpp` este un antet de comoditate, care include toate clasele de date de mai sus.
+Testele **nu** au nevoie de o bibliotecă externă: folosesc un mini-framework propriu, `tests/TestFramework.hpp` (header-only, cu macrourile `TEST`, `CHECK`, `CHECK_EQ`, `REQUIRE`...).
 
-**Arhitectura:** `Listener` → produce `Command` → `GameEngine` își actualizează starea → `Renderer` citește starea (`const`) și o afișează. `Game` leagă componentele și înregistrează scorul prin `ScoreStorage` la sfârșitul jocului.
-
-**Nivelul** este un fișier text, `levels/level1.txt`: `#` perete, `.` punct, `o` bilă de putere, `P` Pacman, `G` fantomă (în casa fantomelor), spațiu = gol. Rândurile care încep cu `;` sunt comentarii, iar rândurile mai scurte se completează cu spații. Dacă fișierul lipsește, se folosește nivelul încorporat (`Game::defaultLevel()`). Un nivel în care nu toate punctele pot fi mâncate este respins la încărcare.
-
-## 4. Constructori, operatori și clasa abstractă (lab03)
-
-### 4.1. Ce are fiecare structură de joc
-Fiecare structură are definite explicit (în fișierul `.cpp` al fiecărei clase, de exemplu `Position.cpp`, `Board.cpp`): constructor implicit, constructor cu parametri, constructor de copiere, operator de atribuire (cu protecție la auto-atribuire), operatori de comparare și operatori `<<` / `>>`.
-
-| Structură | Constructor implicit | Constructor cu parametri | Comparare |
-|---|---|---|---|
-| `Position` | `(0, 0)` | `Position(x, y)` | `== != < > <= >=` (lexicografic: x, apoi y) |
-| `Pacman` | 3 vieți, poziția `(0, 0)` | `Pacman(spawn, lives)` | `== !=` |
-| `Ghost` | Blinky, mod `Scatter`, `(0, 0)` | `Ghost(type, spawn)` | `== !=` |
-| `Board` | grilă goală `0 x 0` | `Board(width, height, fill)` | `== !=` |
-| `Score` | `0 / 0` | `Score(current, best)` | `== != < > <= >=` (scorul curent, apoi recordul) |
-| `GameConfig` | valorile implicite ale jocului | `GameConfig(lives, frightened, dot, pellet, ghost)` | `== !=` |
-
-Observații:
-- **Constructorul de copiere și atribuirea** copiază toate câmpurile. La `Board` copia este *profundă*: `std::vector` își copiază elementele, deci două grile nu împart memorie (modificarea copiei nu afectează originalul).
-- **Comparare:** relațiile de ordine (`<`, `>`, `<=`, `>=`) sunt definite doar acolo unde ordinea are sens (`Position`, `Score`). Pentru `Pacman`, `Ghost`, `Board` și `GameConfig` ordinea nu are o semnificație naturală, deci sunt definite `==` și `!=`.
-- **Validare:** constructorii cu parametri corectează valorile imposibile (viețile negative devin 0, dimensiunile negative ale grilei devin 0, recordul nu poate fi mai mic decât scorul curent).
-
-### 4.2. Operatorii de intrare / ieșire
-Operatorul `<<` scrie obiectul text, iar `>>` îl citește înapoi, deci `scrie → citește` dă un obiect egal cu originalul. La un format greșit, `>>` setează `failbit` și **nu modifică** obiectul.
-
-| Tip | Format |
-|---|---|
-| `Position` | `(3,4)` |
-| `Pacman` | `Pacman pos=(1,2) spawn=(1,2) dir=Left next=Up lives=3` |
-| `Ghost` | `Ghost type=Blinky mode=Scatter pos=(1,2) spawn=(1,2) dir=None frightened=0` |
-| `Score` | `Score current=10 best=20` |
-| `GameConfig` | `GameConfig lives=3 frightened=40 dot=10 pellet=50 ghost=200 scatter=30 chase=80 divider=2 tick=120` |
-| `Board` | linia `Board 5x3`, apoi 3 rânduri de câte 5 caractere (`#` perete, `.` punct, `o` bilă, `-` casa fantomelor, spațiu gol) |
-| enum-uri | numele valorii (`Left`, `Inky`, `Frightened`); `CellType` se scrie ca simbol |
-
-Exemplu:
-```cpp
-std::stringstream stream;
-stream << Pacman(Position(10, 11), 2);   // ieșire
-Pacman restored;
-stream >> restored;                       // intrare
+**Instalarea dependențelor (o singură dată)**, în terminalul **MSYS2 UCRT64**:
 ```
-
-### 4.3. Demonstrație
-Programul are un mod de demonstrație, care arată constructorii, atribuirea, comparările și operatorii de intrare/ieșire:
-```
-build\pacman.exe --demo
-```
-
-### 4.4. Clasa de bază abstractă `Renderer`
-`Renderer` este responsabilă de redarea obiectelor de joc și este **abstractă**: are funcții virtuale pure, deci nu poate fi instanțiată (`Renderer r;` nu compilează).
-
-- **Funcții virtuale pure:** `init`, `shutdown`, `beginFrame`, `drawBoard`, `drawPacman`, `drawGhost`, `drawHud`, `drawStatus`, `endFrame`.
-- **Metoda-șablon** `render(const GameEngine&)` (nevirtuală) fixează ordinea: tabla, fantomele, Pacman (deasupra), HUD, mesajul de stare. Clasele derivate decid doar *cum* se desenează fiecare element.
-- **Destructor virtual**, pentru ștergere sigură printr-un `Renderer*`.
-- **Fără copiere** (constructorul de copiere și atribuirea sunt șterse): un desenator reprezintă o resursă (ecran, fereastră).
-- `ConsoleRenderer` este implementarea concretă. Pentru o altă interfață (SDL, SFML) se scrie o nouă clasă derivată, fără a modifica motorul sau bucla de joc. `main.cpp` lucrează prin `Renderer&`, iar testele folosesc un `RecordingRenderer` care verifică ordinea apelurilor.
-
-## 5. Rescrierea cu STL (lab04)
-
-> **Notă:** prin „vectori" se înțeleg tablourile clasice din C (`T v[N]`, `char*`). În cod nu mai există tablouri C, `new`/`delete`, pointeri expuși sau `char*`. `std::vector` rămâne acolo unde este alegerea potrivită (secvență dinamică), iar în rest se folosesc alte containere STL.
-
-### 5.1. Containere STL
-| Container | Unde este folosit | De ce |
-|---|---|---|
-| `std::vector` | grila `Board::cells`, fantomele, rândurile nivelului, intrările din `HighScores` | secvență dinamică cu acces rapid după index |
-| `std::array<Direction,4>` | cele 4 direcții (motor, parcurgerea în lățime) | dimensiune fixă, cunoscută la compilare |
-| `std::map<int,Command>` | tastele și săgețile din `ConsoleListener` | tabel de asociere tastă → comandă, în locul unui `switch` |
-| `std::map<Position,Direction>` | parcurgerea fantomelor mâncate (BFS) | pentru fiecare celulă vizitată, prima direcție spre ea |
-| `std::set<Position>` | `Board::positionsOf`, `Board::reachableFrom`, validarea nivelului | mulțimi ordonate, fără duplicate |
-| `std::queue<Position>` | parcurgerile în lățime | coadă FIFO |
-| `std::optional<ScoreEntry>` | `HighScores::best()` | „poate nu există" fără pointer nul |
-
-### 5.2. Fluxuri de intrare / ieșire
-- **Fișiere:** `std::ifstream` citește nivelul (`levels/level1.txt`) și tabela de scoruri; `std::ofstream` salvează scorurile (varianta cu fișier text, `TextScoreStorage`; varianta implicită folosește SQLite, secțiunea 6.2).
-- **Șiruri ca fluxuri:** `std::istringstream` / `std::ostringstream` în teste și în demonstrație.
-- **Operatori:** `operator<<` / `operator>>` pentru toate structurile (lab03), pentru `ScoreEntry` și `operator<<` pentru `GameEngine` (scrie nivelul în formatul din fișier).
-- **Iteratori de flux:** `std::istream_iterator<ScoreEntry>` citește tabela, `std::ostream_iterator<ScoreEntry>` o scrie.
-- **Formatare:** `std::setw`, `std::left`, `std::right` pentru tabelul de scoruri.
-
-### 5.3. Referințe și smart pointers
-| Element | Ce folosește |
-|---|---|
-| `Game::renderer_`, `Game::listener_` | `std::unique_ptr<Renderer>` / `std::unique_ptr<Listener>`: proprietate unică, ștergere automată prin destructorul virtual |
-| `GameConfig` | `std::shared_ptr<const GameConfig>`: același obiect partajat între `Game` și `GameEngine`, fără copii |
-| `std::make_unique`, `std::make_shared` | crearea obiectelor, fără `new` / `delete` |
-| funcții și metode | parametri `const T&` (de exemplu `const Board&`, `const Position&`) și `Renderer&` în loc de pointeri |
-| `std::optional` | în locul pointerilor nuli |
-
-### 5.4. `std::string`
-`toString(...)` întoarce `std::string`, constantele de culoare ANSI din `Renderer.cpp` sunt `std::string`, funcțiile de citire primesc `const std::string&`, iar argumentele programului se convertesc în `std::vector<std::string>`.
-
-### 5.5. Algoritmi STL
-| Operație | Algoritmi | Unde |
-|---|---|---|
-| **Căutare** | `std::find`, `std::find_if`, `std::find_if_not`, `std::any_of`, `std::all_of`, `std::count`, `std::min_element`, `std::max_element` | alegerea direcției fantomei (`min_element`), căutarea lui Blinky pentru Inky, locul unui jucător, validarea rândurilor nivelului |
-| **Sortare** | `std::sort` | `HighScores::normalize` (scor descrescător, apoi nume) |
-| **Comparare** | `std::equal`, `std::includes`, comparare lexicografică cu `std::tie` | `Board::operator==`, `HighScores::operator==`, validarea nivelului (`food ⊆ reachable`), `Position::operator<` |
-| **Copiere** | `std::copy`, `std::copy_if`, `std::fill`, `std::set_union`, `std::remove_if` | copia profundă a `Board`, filtrarea direcțiilor posibile, scrierea/citirea scorurilor, reuniunea punctelor și bilelor |
-| **Altele** | `std::for_each`, `std::replace`, `std::accumulate` | speriarea / resetarea fantomelor, numele jucătorului, suma scorurilor |
-
-### 5.6. Funcții noi
-- **Nivel din fișier:** `build\pacman.exe --level levels\level1.txt` (implicit se încearcă `levels/level1.txt`).
-- **Tabela de scoruri:** scorul se înregistrează la victorie, la înfrângere sau la ieșirea cu `Q`. Din lab05 se păstrează implicit într-o bază de date SQLite (`highscores.db`, ignorată de Git). `build\pacman.exe --scores` afișează tabela, iar `--name <nume>` setează numele jucătorului. Cu `--scores-file <fișier>`: extensia `.db` / `.sqlite` înseamnă SQLite, orice altceva înseamnă fișier text.
-- **Demonstrație:** `build\pacman.exe --demo` arată containerele, algoritmii, fluxurile și smart pointers.
-- **Ajutor:** `build\pacman.exe --help`.
-
-## 6. Biblioteci (lab05)
-
-### 6.1. Biblioteci statice pentru clasele de date
-Fiecare clasă de date este compilată într-o **bibliotecă statică** proprie (`.a`, creată cu `ar`) și aplicația se leagă de ele. Am ales biblioteci *statice* pentru că rezultă un singur executabil, fără fișiere `.dll` de distribuit sau de găsit în `PATH`.
-
-| Bibliotecă | Conține | Sursă | Depinde de |
-|---|---|---|---|
-| `libpacman_enums.a` | enum-urile și funcțiile lor | `Enums.cpp` | — |
-| `libpacman_position.a` | `Position` | `Position.cpp` | enums |
-| `libpacman_pacman.a` | `Pacman` | `Pacman.cpp` | position, enums |
-| `libpacman_ghost.a` | `Ghost` | `Ghost.cpp` | position, enums |
-| `libpacman_board.a` | `Board` | `Board.cpp` | position, enums |
-| `libpacman_score.a` | `Score` | `Score.cpp` | — |
-| `libpacman_config.a` | `GameConfig` | `GameConfig.cpp` | — |
-| `libpacman_highscores.a` | `ScoreEntry`, `HighScores`, `ScoreStorage`, `TextScoreStorage` | `HighScores.cpp`, `ScoreStorage.cpp` | — |
-| `libpacman_sqlite.a` | `SqliteScoreStorage` | `SqliteScoreStorage.cpp` | **SQLite3** (externă) |
-
-Aplicația (`GameEngine`, `Renderer`, `Listener`, `Game`, `Demo`, `main`) este compilată direct în executabil. Ajutoarele pentru operatorii `>>` sunt în `StreamParsing.hpp` (funcții inline, deci nu aparțin nici unei biblioteci).
-
-Bibliotecile sunt independente între ele: simbolurile SQLite apar **doar** în `libpacman_sqlite.a`, deci o aplicație care nu păstrează scoruri în SQLite nu are nevoie de SQLite.
-
-### 6.2. Biblioteca externă: SQLite3 (păstrarea datelor)
-[SQLite](https://www.sqlite.org) este o bază de date SQL într-un fișier, fără server. `SqliteScoreStorage` o folosește pentru scoruri:
-- tabelul `scores(id, name, score, played_at)`, creat automat;
-- **citire:** `SELECT name, score FROM scores ORDER BY score DESC, name ASC LIMIT ?` (sortarea și limita le face baza de date);
-- **scriere:** într-o tranzacție (`BEGIN` … `COMMIT` / `ROLLBACK`), cu instrucțiuni pregătite (`sqlite3_prepare_v2`, `sqlite3_bind_*`);
-- resursele (`sqlite3*`, `sqlite3_stmt*`) sunt păstrate în `std::unique_ptr` cu ștergător propriu, deci se închid automat, fără `delete` / `close` manual;
-- headerul `SqliteScoreStorage.hpp` nu include `<sqlite3.h>` (idiom *pimpl*), deci doar `SqliteScoreStorage.cpp` are nevoie de SQLite la compilare.
-
-Jocul depinde doar de interfața `ScoreStorage`, deci stocarea poate fi schimbată (SQLite sau fișier text) fără a modifica `Game`.
-
-**Instalare (o singură dată):** în terminalul **MSYS2 UCRT64**:
-```
+pacman -S mingw-w64-ucrt-x86_64-toolchain
 pacman -S mingw-w64-ucrt-x86_64-sqlite3
+pacman -S mingw-w64-ucrt-x86_64-doxygen        (opțional)
 ```
-Pe Linux: `sudo apt install libsqlite3-dev`.
+Apoi `C:\msys64\ucrt64\bin` trebuie să fie în variabila `Path` (verificare: `g++ --version`).
 
-## 7. Construirea proiectului
-Este necesar un compilator C++17 (`g++`, de exemplu MinGW-w64 din MSYS2) și biblioteca SQLite3 (secțiunea 6.2).
+## 4. Construirea aplicației
 
 ### Windows (cmd / PowerShell) — `build.cmd`
 ```
-build.cmd          :: construiește bibliotecile statice și jocul (build\pacman.exe)
-build.cmd run      :: construiește și pornește jocul
-build.cmd test     :: construiește și rulează testele
-build.cmd clean    :: șterge folderul build
+build.cmd                  construiește bibliotecile statice și jocul (build\pacman.exe)
+build.cmd run              construiește și pornește jocul
+build.cmd test             construiește și rulează toate unitățile de test
+build.cmd test position    doar o unitate de test
+build.cmd docs             generează documentația Doxygen
+build.cmd clean            șterge folderul build
 ```
-Scriptul face, în ordine: (1) compilează sursele bibliotecilor în `build\obj`, (2) creează bibliotecile statice în `build\lib` cu `ar rcs`, (3) compilează aplicația, (4) leagă aplicația cu bibliotecile și cu SQLite3.
+Scriptul face, în ordine: (1) compilează sursele bibliotecilor în `build\obj`, (2) creează bibliotecile statice în `build\lib` cu `ar rcs`, (3) compilează aplicația, (4) o leagă cu bibliotecile și cu SQLite3. `set DEBUG=1` compilează fără optimizări și cu simboluri de depanare.
 
 ### Linux sau terminal MSYS2 — `Makefile`
 ```
-make          # construiește bibliotecile și jocul (build/pacman)
-make libs     # doar bibliotecile statice (build/lib/*.a)
-make run      # construiește și pornește jocul
-make test     # construiește și rulează testele
-make clean    # șterge folderul build
+make                       construiește bibliotecile și jocul (build/pacman)
+make libs                  doar bibliotecile statice (build/lib/*.a)
+make run                   construiește și pornește jocul
+make test                  construiește și rulează toate unitățile de test
+make docs                  generează documentația Doxygen
+make clean                 șterge folderul build
+make help                  lista tuturor țintelor și variabilelor
 ```
-Lista bibliotecilor și a surselor lor este la începutul `Makefile`-ului (`LIBS`, `SRC_<nume>`); o regulă generică construiește fiecare bibliotecă.
+Makefile-ul este flexibil, controlat prin variabile în linia de comandă:
+
+| Variabilă | Efect | Exemplu |
+|---|---|---|
+| `DEBUG=1` | fără optimizări, cu `-g` | `make DEBUG=1` |
+| `SANITIZE=1` | AddressSanitizer + UndefinedBehaviorSanitizer | `make test SANITIZE=1` |
+| `TEST_UNITS` | doar unitățile de test alese | `make test TEST_UNITS="position board"` |
+| `TEST_ARGS` | argumente pentru testele rulate | `make test TEST_ARGS=--quiet` |
+| `CXX`, `AR`, `DOXYGEN` | alt compilator / arhivator / Doxygen | `make CXX=clang++` |
+| `SQLITE_CFLAGS`, `SQLITE_LIBS` | locul SQLite3, dacă nu este cel obișnuit | `make SQLITE_LIBS="-L/cale -lsqlite3"` |
+
+Lista bibliotecilor și a surselor lor este la începutul `Makefile`-ului (`LIBS`, `SRC_<nume>`); o regulă generică construiește fiecare bibliotecă, iar o altă regulă construiește fiecare unitate de test. Fișierele de dependențe (`-MMD`) fac ca modificarea unui header să recompileze doar ce depinde de el.
 
 ### Compilare manuală, pas cu pas
 ```
@@ -232,24 +113,114 @@ g++ build/obj/GameEngine.o build/obj/Renderer.o build/obj/Listener.o build/obj/G
     -lpacman_board -lpacman_score -lpacman_config -lpacman_highscores -lpacman_sqlite -Wl,--end-group ^
     -lsqlite3 -o build/pacman
 ```
-Opțiuni: `ar rcs` — creează (`c`) arhiva (`r` adaugă / înlocuiește fișierele obiect, `s` scrie indexul simbolurilor); `-L<folder>` — unde se caută bibliotecile; `-l<nume>` — leagă `lib<nume>.a`; `-Wl,--start-group … --end-group` — bibliotecile se pot referi una pe alta, deci ordinea nu mai contează.
+`ar rcs` creează arhiva (`c`), adaugă sau înlocuiește fișierele obiect (`r`) și scrie indexul simbolurilor (`s`). `-L<folder>` spune unde se caută bibliotecile, `-l<nume>` leagă `lib<nume>.a`, iar `-Wl,--start-group … --end-group` permite bibliotecilor să se refere una pe alta, fără să conteze ordinea.
 
-Fișierele obiect, bibliotecile (`.a`), executabilele și bazele de date generate de joc sunt ignorate de Git (`.gitignore`).
-
-## Structura repozitoriului
+## 5. Rularea
 ```
-include/            Enums.hpp  Position.hpp  Pacman.hpp  Ghost.hpp  Board.hpp  Score.hpp  GameConfig.hpp
-                    Types.hpp (antet de comoditate)  StreamParsing.hpp
-                    HighScores.hpp  ScoreStorage.hpp  SqliteScoreStorage.hpp
-                    GameEngine.hpp  Renderer.hpp  Listener.hpp  Game.hpp  Demo.hpp
-src/                Enums.cpp  Position.cpp  Pacman.cpp  Ghost.cpp  Board.cpp  Score.cpp  GameConfig.cpp
-                    HighScores.cpp  ScoreStorage.cpp  SqliteScoreStorage.cpp
-                    GameEngine.cpp  Renderer.cpp  Listener.cpp  Game.cpp  Demo.cpp  main.cpp
-tests/              smoke_test.cpp
-levels/             level1.txt
-build.cmd           construire pe Windows (biblioteci statice + aplicație)
-Makefile            construire pe Linux / MSYS2
-.gitignore          ignoră build/, *.o, *.a, *.exe, *.db
-prompts_lab01.md    prompturile LLM folosite
+build\pacman.exe                         pornește jocul (nivel: levels/level1.txt, scoruri: highscores.db)
+build\pacman.exe --level <fișier>        încarcă alt nivel
+build\pacman.exe --name <nume>           numele jucătorului în tabela de scoruri
+build\pacman.exe --scores                afișează tabela de scoruri și iese
+build\pacman.exe --scores-file <fișier>  unde se păstrează scorurile: *.db = SQLite, altfel fișier text
+build\pacman.exe --demo                  demonstrația codului (constructori, STL, fluxuri, smart pointers, SQLite)
+build\pacman.exe --help                  lista opțiunilor
+```
+Rulați jocul într-un terminal modern (Windows Terminal sau terminalul din VS Code): culorile folosesc coduri ANSI.
+
+## 6. Testele
+Directorul `tests/` conține testele unitare. **Fiecare fișier `tests/test_<nume>.cpp` este o unitate de test**, compilată într-un executabil separat (`build/tests/test_<nume>`), legat cu `tests/test_main.cpp` și cu bibliotecile necesare.
+
+| Unitate | Clasa testată | Biblioteca | Teste |
+|---|---|---|---:|
+| `enums` | enum-urile și funcțiile lor | `libpacman_enums.a` | 11 |
+| `position` | `Position` | `libpacman_position.a` | 19 |
+| `pacman` | `Pacman` | `libpacman_pacman.a` | 14 |
+| `ghost` | `Ghost` | `libpacman_ghost.a` | 16 |
+| `board` | `Board` | `libpacman_board.a` | 26 |
+| `score` | `Score` | `libpacman_score.a` | 11 |
+| `gameconfig` | `GameConfig` | `libpacman_config.a` | 9 |
+| `highscores` | `ScoreEntry`, `HighScores` | `libpacman_highscores.a` | 21 |
+| `storage` | `TextScoreStorage`, `SqliteScoreStorage` | `libpacman_highscores.a`, `libpacman_sqlite.a` | 14 |
+| `engine` | `GameEngine` | aplicația | 9 |
+| `game` | `Game`, `Renderer` (clasă abstractă) | aplicația | 2 |
+| | | **Total** | **152** |
+
+Unitățile pentru clasele de date (primele opt) se leagă **doar** cu bibliotecile lor, deci demonstrează și că bibliotecile sunt independente.
+
+**Ce se testează la fiecare clasă de date:** constructorul implicit, cel cu parametri (inclusiv valori invalide), constructorul de copiere (independența copiilor, copie profundă la `Board`), atribuirea (inclusiv auto-atribuirea), operatorii de comparare, metodele clasei, operatorii `<<` / `>>` (formatul, citire înapoi, formate greșite care lasă obiectul neschimbat).
+
+```
+make test                                   (Linux / MSYS2)       build.cmd test              (Windows)
+make test TEST_UNITS="position board"                             build.cmd test position
+make test TEST_ARGS=Position.Ordering                             build.cmd test position Position.Ordering
+make test TEST_ARGS=--quiet                                       (doar eșecurile și rezumatul)
+make test SANITIZE=1                                              (cu AddressSanitizer)
+build/tests/test_position --list            (lista testelor unei unități)
+```
+La final se afișează `Toate unitatile de test au trecut.`; dacă măcar un test eșuează, se afișează fișierul, linia și valorile comparate, iar comanda se termină cu cod de eroare diferit de 0.
+
+**Scrierea unui test nou:**
+```cpp
+#include "TestFramework.hpp"
+#include "Position.hpp"
+
+TEST(Position, MovedUp) {                      // TEST(Grup, Nume)
+    pacman::Position p(5, 5);
+    CHECK_EQ(p.moved(pacman::Direction::Up).y, 4);
+}
+```
+Pentru o clasă nouă se adaugă `tests/test_<nume>.cpp` și numele ei în `DATA_UNITS` / `APP_UNITS` din `Makefile` (și în lista din `build.cmd`).
+
+## 7. Documentația codului
+Codul este documentat cu **Doxygen** (comentarii în stil JavaDoc: `/** ... */`, `@brief`, `@param`, `@return`). **Fiecare fișier antet** conține:
+- **metainformația:** numele proiectului, autorul (`@author`), versiunea (`@version`), anul (`@date`);
+- **descrierea clasei** (sau a altui tip de date) și, la clasele de date, formatul textului scris de `operator<<`;
+- **descrierea fiecărei metode**, cu parametrii (`@param`), valoarea întoarsă (`@return`), precondiții (`@pre`) și observații (`@note`); câmpurile și valorile enum-urilor au descrieri scurte (`///<`).
+
+Generarea documentației HTML:
+```
+make docs            (Linux / MSYS2)          build.cmd docs         (Windows)
+```
+Rezultatul este în `build/docs/html/index.html` (pagina principală este acest README). Configurația este în fișierul `Doxyfile`; elementele nedocumentate sunt semnalate ca avertismente.
+
+## 8. Structura proiectului
+
+**Bibliotecile statice** (câte una pentru fiecare clasă de date):
+
+| Bibliotecă | Conține | Sursă | Depinde de |
+|---|---|---|---|
+| `libpacman_enums.a` | enum-urile și funcțiile lor | `Enums.cpp` | — |
+| `libpacman_position.a` | `Position` | `Position.cpp` | enums |
+| `libpacman_pacman.a` | `Pacman` | `Pacman.cpp` | position, enums |
+| `libpacman_ghost.a` | `Ghost` | `Ghost.cpp` | position, enums |
+| `libpacman_board.a` | `Board` | `Board.cpp` | position, enums |
+| `libpacman_score.a` | `Score` | `Score.cpp` | — |
+| `libpacman_config.a` | `GameConfig` | `GameConfig.cpp` | — |
+| `libpacman_highscores.a` | `ScoreEntry`, `HighScores`, `ScoreStorage`, `TextScoreStorage` | `HighScores.cpp`, `ScoreStorage.cpp` | — |
+| `libpacman_sqlite.a` | `SqliteScoreStorage` | `SqliteScoreStorage.cpp` | **SQLite3** (externă) |
+
+Aplicația (`GameEngine`, `Renderer`, `Listener`, `Game`, `Demo`, `main`) este compilată direct în executabil. Simbolurile SQLite apar doar în `libpacman_sqlite.a`.
+
+**Fișierele proiectului:**
+```
+include/    Enums.hpp  Position.hpp  Pacman.hpp  Ghost.hpp  Board.hpp  Score.hpp  GameConfig.hpp
+            Types.hpp (antet de comoditate)  StreamParsing.hpp (ajutoare interne)
+            HighScores.hpp  ScoreStorage.hpp  SqliteScoreStorage.hpp
+            GameEngine.hpp  Renderer.hpp  Listener.hpp  Game.hpp  Demo.hpp
+src/        câte un .cpp pentru fiecare antet, plus main.cpp
+tests/      TestFramework.hpp  TestSupport.hpp  test_main.cpp  test_<unitate>.cpp (11 unități)
+levels/     level1.txt
+build.cmd   construire, teste și documentație pe Windows
+Makefile    construire, teste și documentație pe Linux / MSYS2
+Doxyfile    configurația Doxygen
+.gitignore  ignoră build/, *.o, *.a, *.exe, *.db
+prompts_lab01.md ...  prompturile LLM folosite
 README.md
 ```
+
+## 9. Note de proiectare
+- **Clase de date:** fiecare are constructor implicit, cu parametri, de copiere, operator de atribuire (sigur la auto-atribuire), operatori de comparare (`== !=`; `< > <= >=` doar la `Position` și `Score`, unde ordinea are sens) și operatori `<<` / `>>`. La format greșit, `>>` setează `failbit` și lasă obiectul neschimbat. `Board` are copie profundă.
+- **Clasa abstractă `Renderer`:** funcții virtuale pure, destructor virtual, fără copiere; metoda `render()` fixează ordinea desenării, iar clasele derivate decid doar cum se desenează fiecare element.
+- **STL:** `std::array`, `std::map`, `std::set`, `std::queue`, `std::optional`; algoritmi pentru căutare (`find_if`, `min_element`), sortare (`sort`), comparare (`equal`, `includes`) și copiere (`copy`, `copy_if`).
+- **Memorie:** fără `new`/`delete`; `std::unique_ptr` pentru `Renderer`, `Listener` și `ScoreStorage`, `std::shared_ptr<const GameConfig>` pentru configurația partajată, ștergătoare proprii pentru resursele SQLite.
+- **Stocare:** jocul depinde doar de interfața `ScoreStorage`; `SqliteScoreStorage` ascunde SQLite în implementare (idiomul *pimpl*), deci doar `SqliteScoreStorage.cpp` include `<sqlite3.h>`.

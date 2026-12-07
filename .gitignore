@@ -21,3 +21,5 @@ highscores.db
 *.db
 *.sqlite
 *.tmp
+
+# Documentația generată de Doxygen se află în build/docs (deja ignorat prin build/)

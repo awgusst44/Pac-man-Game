@@ -1,0 +1,54 @@
+# =============================================================================
+#  Doxygen - configurația documentației proiectului Pacman
+#  Generare:  make docs   (Linux / MSYS2)   sau   build.cmd docs   (Windows)
+#  Rezultat:  build/docs/html/index.html
+#
+#  Doxygen se instalează din terminalul "MSYS2 UCRT64":
+#      pacman -S mingw-w64-ucrt-x86_64-doxygen
+#  (opțional, pentru diagrame de clase:  mingw-w64-ucrt-x86_64-graphviz  și  HAVE_DOT = YES)
+# =============================================================================
+
+DOXYFILE_ENCODING      = UTF-8
+
+# ---- Informații despre proiect ----
+PROJECT_NAME           = "Pacman"
+PROJECT_NUMBER         = 1.0
+PROJECT_BRIEF          = "Joc Pacman in C++17 - laborator la Metaprogramare (C++)"
+OUTPUT_DIRECTORY       = build/docs
+OUTPUT_LANGUAGE        = English
+
+# ---- Ce se documentează ----
+INPUT                  = include src tests/TestFramework.hpp README.md
+FILE_PATTERNS          = *.hpp *.cpp *.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        = .
+
+# ---- Stilul comentariilor: JavaDoc (/** ... */, @brief, @param, @return) ----
+JAVADOC_AUTOBRIEF      = YES
+BRIEF_MEMBER_DESC      = YES
+MARKDOWN_SUPPORT       = YES
+BUILTIN_STL_SUPPORT    = YES
+
+# ---- Ce se extrage ----
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_LOCAL_CLASSES  = YES
+INLINE_INHERITED_MEMB  = NO
+
+# ---- Avertismente: elementele nedocumentate sunt semnalate ----
+QUIET                  = NO
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_FORMAT            = "$file:$line: $text"
+
+# ---- Rezultat ----
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+SOURCE_BROWSER         = YES
+HAVE_DOT               = NO
