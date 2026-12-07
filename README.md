@@ -1,6 +1,6 @@
 # Pacman (C++)
 
-**Autor:** AUTOR_NUME  |  **Disciplina:** Metaprogramare (C++)  |  **An:** 2026  |  **Versiune:** 1.0
+**Autor:** Iulia Moisei  |  **Disciplina:** Metaprogramare (C++)  |  **An:** 2026  |  **Versiune:** 1.0
 
 ## 1. Descrierea proiectului
 **Pacman** este o implementare în C++17 a jocului clasic, care rulează în consolă. Jucătorul conduce personajul Pacman printr-un labirint, mănâncă toate punctele și evită fantomele. Proiectul a fost construit pe parcursul laboratoarelor și ilustrează: clase de date cu constructori și operatori, o clasă abstractă pentru desenare, containere și algoritmi STL, fluxuri de intrare/ieșire, smart pointers, biblioteci statice, o bibliotecă externă (SQLite3), teste unitare și documentație Doxygen.
